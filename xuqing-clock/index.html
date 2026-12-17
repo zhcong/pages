@@ -80,7 +80,7 @@
 
   <div class="note">
     <b>使用条件：</b>Android Chrome / Edge（iPhone 的 Safari 不支持 Web Bluetooth）。<br>
-    连接后点“同步手机时间”，墨水屏会在下一次全刷后显示新时间（约 28–60 秒）。
+    连接后点“同步手机时间”，屏幕会立即刷新为新时间。
   </div>
 </main>
 
@@ -167,7 +167,7 @@ $('sync').onclick = async () => {
   try {
     await characteristic.writeValue(new TextEncoder().encode(line));
     log('已发送：' + line, 'ok');
-    log('墨水屏全刷约 28 秒，请稍等看屏幕。', 'warn');
+    log('已发送，屏幕会立即刷新。', 'ok');
   } catch (e) {
     console.error(e);
     log('发送失败：' + (e.message || e), 'err');
