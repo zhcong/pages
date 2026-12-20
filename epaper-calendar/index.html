@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4efe4">
+<title>电子日历 · 校时</title>
+<style>
+  :root{
+    --paper:#f4efe4; --card:#fbf8f1; --line:#d8cfbd; --ink:#1c1a17; --dim:#857c6c;
+    --red:#c22f28; --yellow:#efc52e; --blue:#2f5fb3; --green:#2f8c50;
+    --serif:"Songti SC","Noto Serif SC","Source Han Serif SC","STSong",Georgia,serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);}
+  body{min-height:100vh;display:flex;justify-content:center;padding:22px 16px 40px;}
+  main{width:100%;max-width:460px}
+
+  .dots{display:flex;gap:6px;margin-bottom:14px}
+  .dots i{width:12px;height:12px;display:block;border-radius:2px}
+  .dots i:nth-child(1){background:#111}
+  .dots i:nth-child(2){background:#fff;border:1px solid var(--line)}
+  .dots i:nth-child(3){background:var(--red)}
+  .dots i:nth-child(4){background:var(--yellow)}
+  .dots i:nth-child(5){background:var(--blue)}
+  .dots i:nth-child(6){background:var(--green)}
+
+  h1{font-family:var(--serif);font-size:22px;font-weight:700;letter-spacing:.6px;margin:0 0 4px}
+  .sub{color:var(--dim);font-size:12px;margin-bottom:18px;letter-spacing:.3px}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:18px 18px 16px;margin-bottom:14px;box-shadow:0 1px 0 rgba(28,26,23,.04)}
+  .card .label{font-size:12px;color:var(--dim);letter-spacing:.5px;margin-bottom:8px;
+    display:flex;justify-content:space-between;align-items:center}
+
+  .clock{text-align:center;padding:20px 18px 16px}
+  .clock .t{font-family:var(--serif);font-size:52px;line-height:1;font-weight:700;
+    letter-spacing:2px;font-variant-numeric:tabular-nums}
+  .clock .d{color:var(--dim);font-size:13px;margin-top:10px;letter-spacing:.5px}
+  .termrow{display:flex;align-items:center;justify-content:center;gap:8px;
+    margin-top:12px;font-size:12px;color:var(--dim)}
+  .swatch{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid rgba(0,0,0,.12)}
+
+  .status{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim)}
+  .status b{font-weight:500;color:var(--ink);font-size:13px}
+  .dot{width:8px;height:8px;border-radius:50%;background:#bdb4a3;flex:none}
+  .dot.on{background:var(--green);box-shadow:0 0 0 4px rgba(47,140,80,.16)}
+
+  .devtime{font-family:var(--mono);font-size:15px;margin-top:10px;color:var(--ink)}
+  .devtime .ph{color:var(--dim)}
+
+  button{width:100%;border:0;border-radius:13px;padding:15px;font-size:16px;font-weight:600;
+    color:#fff;margin-top:10px;font-family:inherit;cursor:pointer;
+    -webkit-tap-highlight-color:transparent;transition:filter .12s,transform .08s}
+  button:active{transform:translateY(1px);filter:brightness(.95)}
+  button:disabled{cursor:not-allowed;filter:none;transform:none}
+  #connect{background:var(--ink)}
+  #sync{background:var(--green)}
+  #sync:disabled{background:#e2dacb;color:#a79d8c}
+  #disconnect{background:transparent;color:var(--dim);font-size:14px;padding:12px;
+    border:1px solid var(--line);display:none}
+
+  .log{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:12px 14px;min-height:92px;max-height:190px;overflow:auto;
+    font-family:var(--mono);font-size:12px;line-height:1.65}
+  .log div{color:var(--dim)}
+  .log .ok{color:#2f8c50}
+  .log .warn{color:#a87a00}
+  .log .err{color:#c22f28}
+
+  .note{margin-top:12px;color:var(--dim);font-size:12px;line-height:1.75}
+  .note b{color:var(--red);font-weight:600}
+
+  .banner{display:none;background:#fbe9e7;border:1px solid #e6b8b3;color:#9c2b25;
+    padding:12px 14px;border-radius:12px;font-size:13px;margin-bottom:14px;line-height:1.65}
+</style>
+</head>
+<body>
+<main>
+  <div class="dots"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <h1>电子日历 · 校时</h1>
+  <div class="sub">Web Bluetooth → epaper-calendar → DS3231</div>
+
+  <div class="banner" id="banner"></div>
+
+  <div class="card clock">
+    <div class="t" id="phoneTime">--:--:--</div>
+    <div class="d" id="phoneDate">手机当前时间</div>
+    <div class="termrow">
+      <span>今日节气签条</span>
+      <span class="swatch" id="termSwatch"></span>
+      <span id="termName">--</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label"><span>设备状态</span></div>
+    <div class="status"><span class="dot" id="dot"></span><b id="statusText">未连接</b></div>
+    <div class="devtime" id="devTime"><span class="ph">设备时间：--</span></div>
+  </div>
+
+  <button id="connect">连接蓝牙</button>
+  <button id="sync" disabled>同步手机时间</button>
+  <button id="disconnect">断开连接</button>
+
+  <div class="log" id="log"></div>
+
+  <div class="note">
+    <b>使用条件：</b>Android Chrome / Edge（iPhone 的 Safari 不支持 Web Bluetooth）。<br>
+    连接后点「同步手机时间」，时间会写入 DS3231；如果日期变了，屏幕会自动重绘（约 28 秒）。
+  </div>
+</main>
+
+<script>
+const SERVICE = '8f1d0001-6a2b-4c3d-9e4f-5a6b7c8d9e0f';
+const CHAR    = '8f1d0002-6a2b-4c3d-9e4f-5a6b7c8d9e0f';
+const DEVICE_PREFIX = 'epaper-calendar';
+
+const $ = id => document.getElementById(id);
+let device = null, characteristic = null;
+
+function log(msg, cls = '') {
+  const el = document.createElement('div');
+  el.textContent = msg;
+  if (cls) el.className = cls;
+  $('log').appendChild(el);
+  $('log').scrollTop = $('log').scrollHeight;
+}
+const pad = n => String(n).padStart(2, '0');
+const WEEK = '日一二三四五六';
+
+function formatTime(t) {
+  return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())} ${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}`;
+}
+
+function tick() {
+  const d = new Date();
+  $('phoneTime').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  $('phoneDate').textContent = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 周${WEEK[d.getDay()]}`;
+}
+setInterval(tick, 250); tick();
+
+// 与固件一致的节气签条底色轮换：藤黄 → 石绿 → 石青 → 朱砂（按公历天数 % 4，2026-12-20 为藤黄）
+function updateTermSwatch() {
+  const d = new Date();
+  const days = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+  const idx = (((days + 1) % 4) + 4) % 4;
+  const colors = ['#efc52e', '#2f8c50', '#2f5fb3', '#c22f28'];
+  const names = ['藤黄', '石绿', '石青', '朱砂'];
+  $('termSwatch').style.background = colors[idx];
+  $('termName').textContent = names[idx];
+}
+updateTermSwatch();
+
+function setConnected(on, name = DEVICE_PREFIX) {
+  $('dot').classList.toggle('on', on);
+  $('statusText').textContent = on ? `已连接 · ${name}` : '未连接';
+  $('sync').disabled = !on;
+  $('disconnect').style.display = on ? 'block' : 'none';
+  $('connect').style.display = on ? 'none' : 'block';
+  if (!on) $('devTime').innerHTML = '<span class="ph">设备时间：--</span>';
+}
+
+function diagnose() {
+  const secure = window.isSecureContext;
+  const bt = !!navigator.bluetooth;
+  log(`isSecureContext=${secure}, navigator.bluetooth=${bt}`, secure && bt ? 'ok' : 'warn');
+  if (!secure) {
+    $('banner').style.display = 'block';
+    $('banner').textContent =
+      '当前页面不是安全上下文。Web Bluetooth 需要 HTTPS 或 localhost。';
+  } else if (!bt) {
+    $('banner').style.display = 'block';
+    $('banner').textContent =
+      '当前浏览器没有暴露 navigator.bluetooth。请用 Android 的 Chrome / Edge 直接打开（不要在微信 / QQ 内置浏览器里）；iPhone Safari 不支持。';
+  }
+}
+diagnose();
+
+// 设备时间特征值：8 字节 [0x54, 年低, 年高, 月, 日, 时, 分, 秒]
+function parseDeviceTime(buf) {
+  if (buf.byteLength < 8 || buf.getUint8(0) !== 0x54) return null;
+  return {
+    year: buf.getUint16(1, true),
+    month: buf.getUint8(3), day: buf.getUint8(4),
+    hour: buf.getUint8(5), minute: buf.getUint8(6), second: buf.getUint8(7),
+  };
+}
+function fmtDev(t) {
+  return `${t.year}-${pad(t.month)}-${pad(t.day)} ${pad(t.hour)}:${pad(t.minute)}:${pad(t.second)}`;
+}
+function showDevTime(t, prefix = '设备时间') {
+  $('devTime').textContent = `${prefix}：${fmtDev(t)}`;
+}
+
+async function readDeviceTime(reason = '读取设备时间') {
+  if (!characteristic) return null;
+  try {
+    const v = await characteristic.readValue();
+    const t = parseDeviceTime(new DataView(v.buffer, v.byteOffset, v.byteLength));
+    if (!t) { log('设备时间数据格式不对', 'err'); return null; }
+    showDevTime(t);
+    log(`${reason}：${fmtDev(t)}`, 'ok');
+    return t;
+  } catch (e) {
+    console.error(e);
+    log('读取设备时间失败：' + (e.message || e), 'err');
+    return null;
+  }
+}
+
+$('connect').onclick = async () => {
+  if (!navigator.bluetooth) return;
+  try {
+    log(`正在搜索 ${DEVICE_PREFIX} …`);
+    const opts = { filters: [{ namePrefix: DEVICE_PREFIX }], optionalServices: [SERVICE] };
+    try {
+      device = await navigator.bluetooth.requestDevice(opts);
+    } catch (e) {
+      if (e.name !== 'NotFoundError') throw e;
+      log('按名称未找到，改为列出附近设备…', 'warn');
+      device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: [SERVICE] });
+    }
+    device.addEventListener('gattserverdisconnected', () => {
+      characteristic = null; setConnected(false); log('蓝牙已断开', 'warn');
+    });
+    log('正在连接 GATT …');
+    const server = await device.gatt.connect();
+    const service = await server.getPrimaryService(SERVICE);
+    characteristic = await service.getCharacteristic(CHAR);
+    setConnected(true, device.name || DEVICE_PREFIX);
+    log('已连接：' + (device.name || DEVICE_PREFIX), 'ok');
+    await readDeviceTime('连接后读取设备时间');
+  } catch (e) {
+    console.error(e);
+    log('连接失败：' + (e.message || e), 'err');
+    setConnected(false);
+  }
+};
+
+$('sync').onclick = async () => {
+  if (!characteristic) return;
+  const d = new Date();
+  const pkt = new Uint8Array(8);
+  pkt[0] = 0x54;
+  pkt[1] = d.getFullYear() & 0xff;
+  pkt[2] = (d.getFullYear() >> 8) & 0xff;
+  pkt[3] = d.getMonth() + 1;
+  pkt[4] = d.getDate();
+  pkt[5] = d.getHours();
+  pkt[6] = d.getMinutes();
+  pkt[7] = d.getSeconds();
+  const sent = formatTime(d);
+  try {
+    await characteristic.writeValue(pkt);
+    log('已发送手机时间：' + sent, 'ok');
+    await new Promise(r => setTimeout(r, 350));
+    const t = await readDeviceTime('回读设备时间');
+    if (t) log('校时完成，设备时间已更新。', 'ok');
+  } catch (e) {
+    console.error(e);
+    log('同步失败：' + (e.message || e), 'err');
+  }
+};
+
+$('disconnect').onclick = () => {
+  if (device && device.gatt.connected) device.gatt.disconnect();
+};
+</script>
+</body>
+</html>
