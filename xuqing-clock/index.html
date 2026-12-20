@@ -86,7 +86,7 @@
 <main>
   <div class="dots"><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <h1>xuqing-clock · 手机设置</h1>
-  <div class="sub">Web Bluetooth → xuqing-clock → 校时 / 亮度 / 显示</div>
+  <div class="sub">Web Bluetooth → xuqing-clock → 校时 / 亮度 / 显示 / 方向</div>
 
   <div class="banner" id="banner"></div>
 
@@ -100,6 +100,12 @@
     <div class="row"><span>屏幕亮度</span><span class="val" id="brightVal">100%</span></div>
     <input type="range" id="bright" min="10" max="100" step="5" value="100" disabled>
     <div class="hint" id="brightHint">连接蓝牙后可调，亮度会断电保存</div>
+  </div>
+
+  <div class="panel">
+    <div class="row"><span>屏幕方向</span><span class="val" id="flipVal">标准</span></div>
+    <label class="toggle"><span>旋转 180°（倒装 / 吊装）</span><input type="checkbox" id="optFlip" disabled><i></i></label>
+    <div class="hint" id="flipHint">连接蓝牙后可切换，设置会断电保存</div>
   </div>
 
   <div class="panel">
@@ -118,7 +124,7 @@
 
   <div class="note">
     <b>使用条件：</b>Android Chrome / Edge（iPhone 的 Safari 不支持 Web Bluetooth）。<br>
-    连接后点“同步手机时间”，屏幕会立即刷新；亮度和显示内容开关即时生效并断电保存。
+    连接后点“同步手机时间”，屏幕会立即刷新；亮度、显示内容和旋转 180° 开关即时生效并断电保存。
   </div>
 </main>
 
@@ -137,6 +143,12 @@ if (isNaN(savedBright)) savedBright = 100;
 savedBright = Math.min(100, Math.max(10, Math.round(savedBright / 5) * 5));
 brightEl.value = String(savedBright);
 brightVal.textContent = savedBright + '%';
+
+const flipEl = $('optFlip');
+const flipVal = $('flipVal');
+let savedFlip = localStorage.getItem('xuqing-flip') === '1';
+flipEl.checked = savedFlip;
+flipVal.textContent = savedFlip ? '旋转 180°' : '标准';
 
 const maskEls = { top: $('optTop'), lunar: $('optLunar'), ampm: $('optAmPm') };
 let savedMask = parseInt(localStorage.getItem('xuqing-mask') || '7', 10);
@@ -181,6 +193,8 @@ function setConnected(on, name='xuqing-clock'){
   $('brightHint').textContent = on ? '拖动滑块即时调节，亮度会断电保存' : '连接蓝牙后可调，亮度会断电保存';
   Object.values(maskEls).forEach(el => { el.disabled = !on; });
   $('maskHint').textContent = on ? '切换后立即生效，设置会断电保存' : '连接蓝牙后可切换，设置会断电保存';
+  flipEl.disabled = !on;
+  $('flipHint').textContent = on ? '切换后画面立即旋转 180°，设置会断电保存' : '连接蓝牙后可切换，设置会断电保存';
   $('disconnect').style.display = on ? 'block' : 'none';
   $('connect').style.display = on ? 'none' : 'block';
 }
@@ -263,6 +277,25 @@ brightEl.addEventListener('input', () => {
   localStorage.setItem('xuqing-bright', String(v));
   if (brightTimer) clearTimeout(brightTimer);
   brightTimer = setTimeout(() => sendBrightness(v), 150);
+});
+
+async function sendFlip(on) {
+  if (!characteristic) return;
+  const line = `F ${on ? 1 : 0}`;
+  try {
+    await characteristic.writeValue(new TextEncoder().encode(line));
+    log('屏幕方向 → ' + (on ? '旋转 180°' : '标准'), 'ok');
+  } catch (e) {
+    console.error(e);
+    log('方向设置失败：' + (e.message || e), 'err');
+  }
+}
+
+flipEl.addEventListener('change', () => {
+  const on = flipEl.checked;
+  flipVal.textContent = on ? '旋转 180°' : '标准';
+  localStorage.setItem('xuqing-flip', on ? '1' : '0');
+  sendFlip(on);
 });
 
 async function sendMask(m) {
